@@ -19,8 +19,28 @@ label{display:block;font-weight:600;margin:14px 0 6px}
 input,select,textarea{width:100%;padding:12px;border:1px solid #c9d4cf;border-radius:10px;font-size:16px;background:#fff}
 button{width:100%;padding:14px;border:0;border-radius:12px;background:#0b7a55;color:#fff;font-size:16px;font-weight:700;margin-top:18px;cursor:pointer}
 button.back{background:#e7efec;color:#0b3d2e;margin:0 0 6px;width:auto;padding:9px 14px}
+button.cancel{background:#e7efec;color:#12211b}
 .summary{background:#eef6f2;border-radius:12px;padding:14px;margin-top:16px;line-height:1.7}
-.warn{color:#b00020;font-weight:600}
+.charges{background:#f7f9f8;border:1px solid #dde5e1;border-radius:12px;padding:14px;margin-top:16px;line-height:1.8}
+.charges .row{display:flex;justify-content:space-between}
+.ratebox{background:#eef6f2;border:1px solid #cfe3d8;border-radius:12px;padding:12px 14px;margin-top:14px}
+.warnbox{display:none;margin-top:14px;padding:12px;border-radius:12px;text-align:center;font-weight:600}
+.warnbox.red{background:#fdf0f0;border:1px solid #f0caca;color:#a11}
+.warnbox.yellow{background:#fff8e6;border:1px solid #f0dfae;color:#8a6d00}
+.radios{display:flex;flex-wrap:wrap;gap:14px;margin-top:6px}
+.radios label{display:flex;align-items:center;gap:6px;font-weight:500;margin:0;cursor:pointer}
+.radios input{width:auto}
+.transferbox{background:#eef4fb;border:1px solid #cfdff2;border-radius:12px;padding:14px;margin-top:14px}
+.totalbox{background:#eef6f2;border-radius:14px;padding:16px;margin-top:18px;text-align:center}
+.totalbox .amt{font-size:34px;font-weight:800}
+.hidden{display:none!important}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;justify-content:center;align-items:center;z-index:1000;padding:16px}
+.modal.open{display:flex}
+.modal-content{background:#fff;border-radius:18px;padding:22px;width:100%;max-width:400px;max-height:92vh;overflow:auto}
+.modal-content h3{margin:0 0 8px;text-align:center;font-size:22px}
+.modal-content p{text-align:center;color:#4a5a53}
+.modal .btns{display:flex;gap:12px}.modal .btns button{margin-top:18px}
+.phone{display:flex;gap:8px}.phone select{width:38%}.phone input{width:62%}
 footer{text-align:center;color:#6a7a72;padding:18px;font-size:14px}
 </style>
 </head>
@@ -35,33 +55,88 @@ footer{text-align:center;color:#6a7a72;padding:18px;font-size:14px}
 
 <section id="exchange">
   <button class="back" onclick="show('home')">← Home</button>
-  <h2>Currencies Exchange</h2>
-  <label>Currency</label>
-  <select id="cur" onchange="calc()">
-    <option value="KES" data-rate="36.20">Kenya — KES (1 QAR = 36.20)</option>
-    <option value="UGX" data-rate="1200">Uganda — UGX (1 QAR = 1,200)</option>
-    <option value="TZS" data-rate="720">Tanzania — TZS (1 QAR = 720)</option>
+  <h2 style="text-align:center;margin:4px 0 2px">Currency Exchange</h2>
+  <p style="text-align:center;color:#4a5a53;margin:0"><span id="fromSym">KES</span> to <span>QAR</span></p>
+
+  <label for="currency-select">Select Currency to Convert</label>
+  <select id="currency-select" onchange="updateUI();handleInput('from')">
+    <option value="KES" selected>Kenyan Shilling (KES)</option>
+    <option value="UGX">Ugandan Shilling (UGX)</option>
+    <option value="TZS">Tanzanian Shilling (TZS)</option>
   </select>
-  <label>I want to</label>
-  <select id="mode" onchange="calc()"><option value="give">Give shillings</option><option value="get">Receive QAR (net)</option></select>
-  <label>Amount</label><input id="amount" type="number" inputmode="decimal" min="0" placeholder="e.g. 36200" oninput="calc()">
-  <label>Transaction type</label>
-  <select id="type" onchange="calc();toggleType()">
-    <option value="Pick Up">Pick Up</option>
-    <option value="Delivery">Delivery</option>
-    <option value="Bank/Wallet">Bank / Wallet</option>
-  </select>
-  <div id="deliveryBox" style="display:none"><label>Delivery location</label>
-    <select id="area" onchange="calc()">
-      <option value="Within Doha" data-fee="15">Within Doha — 15 QAR</option>
-      <option value="Outskirts of Doha" data-fee="25">Outskirts of Doha — 25 QAR</option>
-      <option value="Far from Doha" data-fee="35">Far from Doha — 35 QAR</option>
-    </select></div>
-  <div id="bankBox" style="display:none"><label>Bank / wallet details</label><input id="bank" placeholder="Bank name + IBAN, or wallet + number"></div>
-  <label>Your name</label><input id="name" autocomplete="name">
-  <label>Mobile number</label><input id="mobile" type="tel" autocomplete="tel" placeholder="+974 ...">
-  <div class="summary" id="summary">Enter an amount to see your QAR.</div>
-  <button onclick="sendExchange()">Place order on WhatsApp</button>
+
+  <div class="ratebox" id="rateBox"></div>
+
+  <label for="from-amount" id="from-label">You Give (KES)</label>
+  <input type="number" id="from-amount" inputmode="decimal" min="0" placeholder="Enter amount" oninput="handleInput('from')">
+  <label for="to-amount" id="to-label">You Get</label>
+  <input type="number" id="to-amount" inputmode="decimal" min="0" placeholder="Amount in QAR" oninput="handleInput('to')">
+
+  <div id="amount-warning" class="warnbox red">Minimum transaction amount is 100 QAR. Please increase the amount.</div>
+  <div id="high-amount-warning" class="warnbox yellow">For transactions over 10,000 QAR, please contact us for the rate and fee.</div>
+
+  <div class="charges">
+    <div class="row"><span>Transaction Fee:</span><span id="transaction-fee">0.00 QAR</span></div>
+    <div class="row"><span>Delivery Fee:</span><span id="delivery-fee">0.00 QAR</span></div>
+    <hr>
+    <div class="row"><b>Total Charges:</b><b id="total-charges">0.00 QAR</b></div>
+  </div>
+
+  <label>Transaction Type</label>
+  <div class="radios">
+    <label><input type="radio" name="transaction-type" value="pickup" checked onchange="toggleTransactionDetails();handleInput('from')"> Pick Up</label>
+    <label><input type="radio" name="transaction-type" value="delivery" onchange="toggleTransactionDetails();handleInput('from')"> Delivery</label>
+    <label><input type="radio" name="transaction-type" value="bank-transfer" onchange="toggleTransactionDetails();handleInput('from')"> Bank/Wallet</label>
+  </div>
+
+  <div id="delivery-location-container" class="hidden">
+    <label for="delivery-location">Delivery Location</label>
+    <select id="delivery-location" onchange="handleInput('from')">
+      <option value="" disabled selected>Select Delivery Area</option>
+      <option value="doha">Within Doha</option>
+      <option value="outskirts">Outskirts of Doha</option>
+      <option value="far-from-doha">Far from Doha</option>
+    </select>
+  </div>
+
+  <div id="bank-transfer-container" class="hidden transferbox">
+    <h4 style="margin:0 0 6px">Transfer Details</h4>
+    <label>Select Transfer Method</label>
+    <div class="radios">
+      <label><input type="radio" name="transfer-method" value="bank" checked onchange="toggleTransferInputs()"> Bank Transfer</label>
+      <label><input type="radio" name="transfer-method" value="wallet" onchange="toggleTransferInputs()"> Wallet Transfer</label>
+    </div>
+    <div id="bank-details">
+      <label for="qatar-banks">Bank Name</label>
+      <select id="qatar-banks">
+        <option value="">Select a Bank</option>
+        <option value="QNB">Qatar National Bank (QNB)</option>
+        <option value="CBQ">Commercial Bank of Qatar (CBQ)</option>
+        <option value="Doha Bank">Doha Bank</option>
+        <option value="QIIB">Qatar Islamic International Bank (QIIB)</option>
+        <option value="QIB">Qatar Islamic Bank (QIB)</option>
+        <option value="other">Other</option>
+      </select>
+      <label for="iban-number">IBAN Number</label>
+      <input type="text" id="iban-number" placeholder="Enter IBAN">
+    </div>
+    <div id="wallet-details" class="hidden">
+      <label>Wallet Service</label>
+      <div class="radios">
+        <label><input type="radio" name="wallet-type" value="ooredoo" checked> Ooredoo Money</label>
+        <label><input type="radio" name="wallet-type" value="ipay"> I Pay</label>
+      </div>
+      <label for="wallet-number">Wallet Number</label>
+      <input type="text" id="wallet-number" placeholder="Enter Wallet Number">
+    </div>
+  </div>
+
+  <div class="totalbox">
+    <div style="font-weight:700;font-size:18px">Total You Will Receive</div>
+    <span class="amt" id="final-qar-amount">0.00</span> QAR
+  </div>
+  <div class="summary" id="cloudNote" style="display:none"></div>
+  <button id="proceed-button" onclick="showClientDetailsModal()">Place Order</button>
 </section>
 
 <section id="finances">
@@ -90,49 +165,189 @@ footer{text-align:center;color:#6a7a72;padding:18px;font-size:14px}
 </section>
 </main>
 <footer>Dunroys Trading · WhatsApp +974 3130 9960</footer>
+
+<div id="client-details-modal" class="modal">
+  <div class="modal-content">
+    <h3>Your Details</h3>
+    <p>Please provide your details to proceed with the order.</p>
+    <label for="full-name">Full Name</label>
+    <input type="text" id="full-name" placeholder="Enter your full name" autocomplete="name">
+    <label for="mobile-number">Mobile Number</label>
+    <div class="phone">
+      <select id="country-code">
+        <option value="+974">+974 (Qatar)</option>
+        <option value="+254">+254 (Kenya)</option>
+        <option value="+256">+256 (Uganda)</option>
+        <option value="+255">+255 (Tanzania)</option>
+        <option value="other">Other</option>
+      </select>
+      <input type="tel" id="mobile-number" placeholder="Enter mobile number" autocomplete="tel">
+    </div>
+    <div id="details-warning" class="warnbox red">Please provide your full name and mobile number.</div>
+    <div class="btns">
+      <button class="cancel" onclick="hideClientDetailsModal()">Cancel</button>
+      <button onclick="validateAndShowConfirmation()">Continue to Order</button>
+    </div>
+  </div>
+</div>
+
+<div id="confirmation-modal" class="modal">
+  <div class="modal-content">
+    <h3>Confirm Order</h3>
+    <p>Are you sure you want to place an order to exchange <b id="modal-from-amount"></b> for <b id="modal-to-amount"></b>?</p>
+    <div class="btns">
+      <button class="cancel" onclick="hideConfirmationModal()">Cancel</button>
+      <button id="confirm-button" onclick="confirmAndSend()">Confirm &amp; Send to WhatsApp</button>
+    </div>
+  </div>
+</div>
+
 <script>
 const WA='97431309960', MIN_NET=100;
-function show(id){document.getElementById('home').style.display=id==='home'?'block':'none';
+const RATES={KES:36.20,UGX:1200,TZS:720};
+const DELIVERY_FEES={doha:15,outskirts:25,'far-from-doha':35};
+const DELIVERY_LABELS={doha:'Within Doha',outskirts:'Outskirts of Doha','far-from-doha':'Far from Doha'};
+const SB_URL='https://yqkjdaevnbovwwbntfkb.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inlxa2pkYWV2bmJvdnd3Ym50ZmtiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg3MjUxODUsImV4cCI6MjExNDMwMTE4NX0.YALNXjFy5MH-rEMGsoICBsDyToVueCkeoa7M1JCRGRI';
+const $=id=>document.getElementById(id);
+const fmt=n=>(Math.round(n*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+async function cloudInsert(table,row){
+ try{
+  const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),8000);
+  const r=await fetch(SB_URL+'/rest/v1/'+table,{method:'POST',signal:ctl.signal,
+   headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
+   body:JSON.stringify(row)});
+  clearTimeout(t);
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  return true;
+ }catch(e){return false;}
+}
+function cloudNote(ok){
+ const el=$('cloudNote');if(!el)return;
+ el.style.display='block';
+ el.textContent=ok?'Order received by Dunroys Trading. Opening WhatsApp to confirm…':'Note: we could not save your order online — please send it on WhatsApp so we receive it.';
+}
+function show(id){$('home').style.display=id==='home'?'block':'none';
  document.querySelectorAll('section').forEach(s=>s.classList.toggle('active',s.id===id));window.scrollTo(0,0);}
-function toggleType(){const t=document.getElementById('type').value;
- document.getElementById('deliveryBox').style.display=t==='Delivery'?'block':'none';
- document.getElementById('bankBox').style.display=t==='Bank/Wallet'?'block':'none';}
-function figures(){const sel=document.getElementById('cur'),rate=parseFloat(sel.selectedOptions[0].dataset.rate),
- cur=sel.value,amt=parseFloat(document.getElementById('amount').value)||0,
- type=document.getElementById('type').value,
- fee=type==='Delivery'?parseFloat(document.getElementById('area').selectedOptions[0].dataset.fee):0;
- let give,gross,net;
- if(document.getElementById('mode').value==='give'){give=amt;gross=amt/rate;net=gross-fee;}
- else{net=amt;gross=net+fee;give=gross*rate;}
- return{cur,rate,give,gross,fee,net,type};}
-function calc(){const f=figures(),el=document.getElementById('summary');
- if(!f.give){el.textContent='Enter an amount to see your QAR.';return;}
- el.innerHTML='You give: <b>'+f.give.toFixed(2)+' '+f.cur+'</b><br>You get (gross): <b>'+f.gross.toFixed(2)+' QAR</b><br>'+
- 'Delivery fee: <b>'+f.fee.toFixed(2)+' QAR</b><br>Final QAR to receive (NET): <b>'+f.net.toFixed(2)+' QAR</b>'+
- (f.net<MIN_NET?'<br><span class="warn">Minimum is '+MIN_NET+' QAR net.</span>':'');}
+function cur(){return $('currency-select').value;}
+function rate(){return RATES[cur()];}
+function txType(){return document.querySelector('input[name="transaction-type"]:checked').value;}
+function deliveryFee(){return txType()==='delivery'?(DELIVERY_FEES[$('delivery-location').value]||0):0;}
+function updateUI(){
+ $('fromSym').textContent=cur();
+ $('from-label').textContent='You Give ('+cur()+')';
+ $('to-label').textContent='You Get (QAR)';
+ $('rateBox').innerHTML='Rate: <b>1 QAR = '+rate()+' '+cur()+'</b>';
+}
+function render(qarGross){
+ const txFee=0,delFee=deliveryFee(),total=txFee+delFee,net=Math.max(qarGross-total,0);
+ $('transaction-fee').textContent=fmt(txFee)+' QAR';
+ $('delivery-fee').textContent=fmt(delFee)+' QAR';
+ $('total-charges').textContent=fmt(total)+' QAR';
+ $('final-qar-amount').textContent=fmt(net);
+ $('amount-warning').style.display=(qarGross>0&&net<MIN_NET)?'block':'none';
+ $('high-amount-warning').style.display=(qarGross>10000)?'block':'none';
+ return{txFee,delFee,total,net};
+}
+function handleInput(source){
+ const fromEl=$('from-amount'),toEl=$('to-amount');
+ if(source==='from'){
+  const from=parseFloat(fromEl.value)||0,qar=from/rate();
+  toEl.value=from?(Math.round(qar*100)/100):'';
+  render(qar);
+ }else{
+  const qar=parseFloat(toEl.value)||0,from=qar*rate();
+  fromEl.value=qar?(Math.round(from*100)/100):'';
+  render(qar);
+ }
+}
+function toggleTransactionDetails(){
+ $('delivery-location-container').classList.toggle('hidden',txType()!=='delivery');
+ $('bank-transfer-container').classList.toggle('hidden',txType()!=='bank-transfer');
+}
+function toggleTransferInputs(){
+ const m=document.querySelector('input[name="transfer-method"]:checked').value;
+ $('bank-details').classList.toggle('hidden',m!=='bank');
+ $('wallet-details').classList.toggle('hidden',m!=='wallet');
+}
+function currentOrder(){
+ const from=parseFloat($('from-amount').value)||0;
+ const qar=parseFloat($('to-amount').value)||0;
+ return{from,qar,...render(qar)};
+}
+function typeLabel(){return txType()==='pickup'?'Pick Up':txType()==='delivery'?'Delivery':'Bank/Wallet';}
+function transferDetails(){
+ if(txType()!=='bank-transfer')return null;
+ const m=document.querySelector('input[name="transfer-method"]:checked').value;
+ if(m==='bank'){
+  const bank=$('qatar-banks').value,iban=$('iban-number').value.trim();
+  return{label:'Bank: '+bank+'\nIBAN: '+iban,cloud:'Bank Transfer — '+bank+(iban?' — IBAN: '+iban:'')};
+ }
+ const w=document.querySelector('input[name="wallet-type"]:checked').value;
+ const wLabel=w==='ooredoo'?'Ooredoo Money':'I Pay',num=$('wallet-number').value.trim();
+ return{label:'Wallet: '+wLabel+'\nWallet Number: '+num,cloud:'Wallet Transfer — '+wLabel+(num?' — '+num:'')};
+}
+function showClientDetailsModal(){
+ const o=currentOrder();
+ if(!o.from||o.net<MIN_NET){$('amount-warning').style.display='block';return;}
+ if(txType()==='delivery'&&!$('delivery-location').value){alert('Please select a delivery location.');return;}
+ $('client-details-modal').classList.add('open');
+}
+function hideClientDetailsModal(){$('client-details-modal').classList.remove('open');}
+function validateAndShowConfirmation(){
+ const name=$('full-name').value.trim(),mobile=$('mobile-number').value.trim();
+ if(!name||!mobile){$('details-warning').style.display='block';return;}
+ $('details-warning').style.display='none';
+ const o=currentOrder();
+ $('modal-from-amount').textContent=fmt(o.from)+' '+cur();
+ $('modal-to-amount').textContent=fmt(o.net)+' QAR';
+ hideClientDetailsModal();
+ $('confirmation-modal').classList.add('open');
+}
+function hideConfirmationModal(){$('confirmation-modal').classList.remove('open');}
+function contactNumber(){
+ const code=$('country-code').value,mobile=$('mobile-number').value.trim().replace(/^\+/,'');
+ return (code==='other'?'':code.replace('+',''))+mobile.replace(/\s+/g,'');
+}
+async function confirmAndSend(){
+ const o=currentOrder(),name=$('full-name').value.trim(),contact=contactNumber();
+ const td=transferDetails();
+ let lines=['Customer Details:','Name: '+name,'Contact: '+contact,'','Transaction Summary:',
+ 'You Give ('+cur()+'): '+o.from.toFixed(2),'You Get (QAR, Gross): '+o.qar.toFixed(2),'',
+ 'Transaction Fee: '+o.txFee.toFixed(2)+' QAR','Delivery Fee: '+o.delFee.toFixed(2)+' QAR','Total Charges: '+o.total.toFixed(2)+' QAR','',
+ 'Final QAR to Receive (NET): '+o.net.toFixed(2)+' QAR','Exchange Rate: 1 QAR = '+rate()+' '+cur(),
+ 'Transaction Type: '+typeLabel()];
+ if(txType()==='delivery')lines.push('Delivery Location: '+DELIVERY_LABELS[$('delivery-location').value]);
+ if(td)lines.push(td.label);
+ lines.push('','Please confirm availability to proceed.');
+ const ok=await cloudInsert('orders',{customer_name:name,contact:contact,currency:cur(),
+  amount_given:Number(o.from.toFixed(2)),qar_gross:Number(o.qar.toFixed(2)),fee:Number(o.total.toFixed(2)),
+  qar_net:Number(o.net.toFixed(2)),rate:rate(),txn_type:typeLabel(),
+  delivery_location:txType()==='delivery'?DELIVERY_LABELS[$('delivery-location').value]:null,
+  bank_details:td?td.cloud:null});
+ cloudNote(ok);
+ hideConfirmationModal();
+ window.open('https://wa.me/'+WA+'?text='+encodeURIComponent(lines.join('\n')),'_blank');
+}
 function wa(text){window.open('https://wa.me/'+WA+'?text='+encodeURIComponent(text),'_blank');}
-function sendExchange(){const f=figures(),name=document.getElementById('name').value.trim(),
- mobile=document.getElementById('mobile').value.trim().replace(/^\+/,'');
- if(!name||!mobile||!f.give){alert('Please enter amount, name and mobile number.');return;}
- if(f.net<MIN_NET){alert('Minimum is '+MIN_NET+' QAR net.');return;}
- let lines=['Customer Details:','Name: '+name,'Contact: '+mobile,'','Transaction Summary:',
- 'You Give ('+f.cur+'): '+f.give.toFixed(2),'You Get (QAR, Gross): '+f.gross.toFixed(2),'',
- 'Transaction Fee: 0.00 QAR','Delivery Fee: '+f.fee.toFixed(2)+' QAR','Total Charges: '+f.fee.toFixed(2)+' QAR','',
- 'Final QAR to Receive (NET): '+f.net.toFixed(2)+' QAR','Exchange Rate: 1 QAR = '+f.rate+' '+f.cur,
- 'Transaction Type: '+f.type];
- if(f.type==='Delivery')lines.push('Delivery Location: '+document.getElementById('area').value);
- if(f.type==='Bank/Wallet')lines.push('Bank/Wallet Details: '+document.getElementById('bank').value.trim());
- lines.push('','Please confirm availability to proceed.');wa(lines.join('\n'));}
-function sendFinance(){const v=id=>document.getElementById(id).value.trim();
+async function sendFinance(){const v=id=>$(id).value.trim();
  if(!v('finName')||!v('finMobile')){alert('Please enter name and mobile number.');return;}
+ const ok=await cloudInsert('enquiries',{kind:'Finance: '+v('finKind'),customer_name:v('finName'),
+  contact:v('finMobile').replace(/^\+/,''),amount:v('finAmount')?Number(v('finAmount')):null,
+  details:v('finPurpose'),message:v('finMsg')});
+ if(!ok)alert('Note: we could not save your enquiry online — please send it on WhatsApp so we receive it.');
  wa(['Finances Enquiry','Type: '+v('finKind'),'Name: '+v('finName'),'Contact: '+v('finMobile').replace(/^\+/,''),
  'Amount (QAR): '+v('finAmount'),'Term / Purpose: '+v('finPurpose'),'Message: '+v('finMsg'),'',
  'Please confirm availability to proceed.'].join('\n'));}
-function sendPartner(){const v=id=>document.getElementById(id).value.trim();
+async function sendPartner(){const v=id=>$(id).value.trim();
  if(!v('parName')||!v('parMobile')){alert('Please enter name and mobile number.');return;}
+ const ok=await cloudInsert('enquiries',{kind:'Partnership: '+v('parKind'),customer_name:v('parName'),
+  contact:v('parMobile').replace(/^\+/,''),business_name:v('parBiz'),message:v('parMsg')});
+ if(!ok)alert('Note: we could not save your enquiry online — please send it on WhatsApp so we receive it.');
  wa(['Partnership Enquiry','Type: '+v('parKind'),'Name: '+v('parName'),'Business: '+v('parBiz'),
  'Contact: '+v('parMobile').replace(/^\+/,''),'Message: '+v('parMsg'),'',
  'Please confirm availability to proceed.'].join('\n'));}
+updateUI();render(0);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
